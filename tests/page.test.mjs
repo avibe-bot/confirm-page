@@ -113,14 +113,17 @@ test('says where it goes back to, and has no button any more', async () => {
   await open(make);
   await go(all.en.make.go).click();
   await landed('http://127.0.0.1:5123/');
-  let let_go;
-  await context.route('https://alex-app.avibe.bot/**', async (route) => { await new Promise((go_on) => { let_go = go_on; }); await route.abort(); });
   await open(prove);
+  await go(all.en.prove.go).waitFor();
+  // Told by the page itself: it is gone before anybody could look.
+  const told = [];
+  page.on('console', (said) => { if (said.type() === 'info') told.push(said.text()); });
+  await page.evaluate(() => new MutationObserver(() => console.info(
+    [...document.querySelectorAll('button')].every((each) => each.hidden) ? document.getElementById('said').textContent : '',
+  )).observe(document.body, { subtree: true, childList: true, attributes: true }));
   await go(all.en.prove.go).click();
-  await page.getByRole('status').filter({ hasText: all.en.back('alex-app.avibe.bot') }).waitFor();
-  assert.equal(await page.locator('button:visible, a').count(), 0);
-  let_go();
-  errors.length = 0; // The browser says that nobody answered.
+  await landed('https://alex-app.avibe.bot/new-device/passkey#');
+  assert.ok(told.includes(all.en.back('alex-app.avibe.bot')), told.join('|'));
 });
 
 test('is over after two minutes, and the only button is the way back', async () => {
