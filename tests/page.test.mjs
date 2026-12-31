@@ -10,7 +10,7 @@ import { all } from '../site/words.js';
 
 const HOME = 'https://confirm.avibe.bot';
 const served = Object.fromEntries(JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8')).headers[0].headers.map(({ key, value }) => [key, value]));
-const types = { html: 'text/html', js: 'text/javascript', css: 'text/css' };
+const types = { html: 'text/html', js: 'text/javascript', css: 'text/css', png: 'image/png' };
 let browser, context, page, went, asked, errors, key;
 
 before(async () => { browser = await chromium.launch(); });
@@ -94,7 +94,8 @@ test('has no button and no link where nothing of an Avibe is asked', async () =>
     await page.goto('about:blank');
     await open(given);
     await page.getByRole('heading', { name: all.en.none.title }).waitFor();
-    assert.equal(await page.locator('button:visible, a, img').count(), 0);
+    assert.equal(await page.locator('button:visible, a').count(), 0);
+    assert.equal(await page.locator('#foot').innerText(), all.en.make.foot);
     assert.ok(!(await page.locator('main').innerText()).includes('evil'));
   }
 });
@@ -108,6 +109,20 @@ test('says so when it was not finished, and takes another press', async () => {
   assert.equal(page.url(), `${HOME}/`);
 });
 
+test('says where it goes back to, and has no button any more', async () => {
+  await open(make);
+  await go(all.en.make.go).click();
+  await landed('http://127.0.0.1:5123/');
+  let let_go;
+  await context.route('https://alex-app.avibe.bot/**', async (route) => { await new Promise((go_on) => { let_go = go_on; }); await route.abort(); });
+  await open(prove);
+  await go(all.en.prove.go).click();
+  await page.getByRole('status').filter({ hasText: all.en.back('alex-app.avibe.bot') }).waitFor();
+  assert.equal(await page.locator('button:visible, a').count(), 0);
+  let_go();
+  errors.length = 0; // The browser says that nobody answered.
+});
+
 test('is over after two minutes, and the only button is the way back', async () => {
   await page.clock.install();
   await page.goto('https://alex-app.avibe.bot/');
@@ -115,8 +130,8 @@ test('is over after two minutes, and the only button is the way back', async () 
   await go(all.en.prove.go).waitFor();
   await page.clock.fastForward(121_000);
   await page.getByRole('heading', { name: all.en.late.title }).waitFor();
-  assert.deepEqual(await page.locator('button:visible').allInnerTexts(), [all.en.back]);
-  await go(all.en.back).click();
+  assert.deepEqual(await page.locator('button:visible').allInnerTexts(), [all.en.leave]);
+  await go(all.en.leave).click();
   await page.waitForURL('https://alex-app.avibe.bot/');
 });
 

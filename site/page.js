@@ -5,7 +5,7 @@ const say = words(navigator.languages ?? [navigator.language]);
 document.documentElement.lang = say.lang;
 const at = (id) => document.getElementById(id);
 const show = (id, said) => {
-  at(id).textContent = said ?? '';
+  (at(id).querySelector('span') ?? at(id)).textContent = said ?? '';
   at(id).hidden = !said;
 };
 
@@ -15,12 +15,13 @@ window.history.replaceState(null, '', '/');
 // Made before the press: Safari shows its sheet only where nothing stands between the two.
 const challenge = question && await signs(question);
 
-function over(title, lead, back) {
+function over(title, lead, leave) {
   show('title', title);
   show('lead', lead);
   for (const id of ['address', 'note', 'go', 'said']) show(id);
   // The only button there may be: the browser's own way back. No address that was handed in is ever a link.
-  show('back', back && window.history.length > 1 ? say.back : undefined);
+  show('leave', leave && window.history.length > 1 ? say.leave : undefined);
+  show('foot', say.make.foot);
 }
 
 function touch() {
@@ -42,8 +43,12 @@ function ask() {
   show('title', own.title);
   show('lead', own.lead);
   show('address', question.at);
+  // A long name breaks before `.avibe.bot`.
+  const dot = question.at.indexOf('.');
+  at('address').replaceChildren(question.at.slice(0, dot), document.createElement('wbr'), question.at.slice(dot));
   show('note', own.note);
   show('go', own.go);
+  show('foot', own.foot);
   let done = false;
   const late = window.setTimeout(() => {
     if (!done) over(say.late.title, say.late.lead, true);
@@ -57,6 +62,9 @@ function ask() {
       if (done) return;
       done = true;
       window.clearTimeout(late);
+      show('go');
+      at('said').className = 'calm';
+      show('said', say.back(question.at));
       window.location.replace(`${question.to}#${text(new TextEncoder().encode(JSON.stringify(said)))}`);
     } catch (error) {
       if (done) return;
@@ -66,7 +74,7 @@ function ask() {
   });
 }
 
-at('back').addEventListener('click', () => window.history.back());
+at('leave').addEventListener('click', () => window.history.back());
 if (window.top !== window.self) over(say.none.title, say.none.lead);
 else if (!question) over(say.none.title, say.none.lead);
 else if (!window.PublicKeyCredential) over(say.old.title, say.old.lead, true);

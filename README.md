@@ -20,6 +20,7 @@ Anything that is not exactly such a question shows a sentence and no button. The
 | `site/asked.js` | reads the question, makes what is signed and the answer; no access to the page |
 | `site/page.js` | shows it, and asks the browser for the passkey |
 | `site/words.js` | every word, English and Chinese |
+| `site/mark.png` | Avibe's mark, the only picture |
 | `vercel.json` | the headers it is served with |
 | `SHA256SUMS` | what `site/` is |
 
