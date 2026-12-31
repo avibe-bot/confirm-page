@@ -19,7 +19,8 @@ test('a question of an Avibe goes back to that Avibe, and to one place there', (
 
 test('what is no question of an Avibe is none', () => {
   for (const at of ['', 'avibe.bot', 'a.b.avibe.bot', 'evil.example', 'alex-app.avibe.bot.evil.example', 'alex-app.avibe.bot:443', 'x@alex-app.avibe.bot',
-    'alex-app.avibe.bot/', 'ALEX-app.avibe.bot', '-a.avibe.bot', 'confirm.avibe.bot', 'sandbox.avibe.bot', 'аlex-app.avibe.bot', 'alex-app.avibe.bot\n']) {
+    'alex-app.avibe.bot/', 'ALEX-app.avibe.bot', '-a-app.avibe.bot', 'confirm.avibe.bot', 'sandbox.avibe.bot', 'dl.avibe.bot',
+    'docs.avibe.bot', 'api.avibe.bot', 'app.avibe.bot', '-app.avibe.bot', 'alex.avibe.bot', 'аlex-app.avibe.bot', 'alex-app.avibe.bot\n', `${'a'.repeat(60)}-app.avibe.bot`]) {
     assert.equal(read({ ...prove, at }), null, at);
   }
   for (const wrong of [{ n: '' }, { n: `${n}AA` }, { n: '%%' }, { do: 'sign' }, { do: '' }]) assert.equal(read({ ...prove, ...wrong }), null, JSON.stringify(wrong));

@@ -2,9 +2,8 @@
 
 export const NAME = 'confirm.avibe.bot';
 export const SECONDS = 120;
-/** Names under avibe.bot that are no Avibe. */
-const NO_AVIBE = new Set(['confirm', 'sandbox', 'www']);
-const ADDRESS = /^([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)\.avibe\.bot$/;
+/** An Avibe's own name, and nothing else under avibe.bot. */
+const ADDRESS = /^[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?-app\.avibe\.bot$/;
 
 export function text(bytes) {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
@@ -27,8 +26,7 @@ export function asked(behind) {
   const given = new URLSearchParams(behind.replace(/^#/, ''));
   const one = (name) => (given.getAll(name).length === 1 ? given.get(name) : null);
   const [does, at, raw] = [one('do'), one('at'), bytes(one('n') ?? '')];
-  const match = ADDRESS.exec(at ?? '');
-  if (!match || NO_AVIBE.has(match[1]) || raw?.length !== 32) return null;
+  if (!ADDRESS.test(at ?? '') || raw?.length !== 32) return null;
   if (does === 'prove') return { does, at, raw, to: `https://${at}/new-device/passkey` };
   if (does !== 'make') return null;
   const [port, user] = [one('port') ?? '', bytes(one('user') ?? '')];
@@ -47,10 +45,10 @@ export async function signs({ does, at, raw }) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', all));
 }
 
-/** The answer as Avibe reads it. */
+/** The answer as Avibe reads it. The key's handle stays out of it: who knew it could have the key replaced. */
 export function answer(credential) {
   const { response } = credential;
-  const parts = ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature', 'userHandle'];
+  const parts = ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature'];
   const said = Object.fromEntries(parts.filter((part) => response[part]?.byteLength).map((part) => [part, text(new Uint8Array(response[part]))]));
   const transports = response.getTransports?.();
   return { type: credential.type, rawId: text(new Uint8Array(credential.rawId)), response: { ...said, ...(transports && { transports }) } };

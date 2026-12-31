@@ -69,6 +69,7 @@ test('makes a key at the computer, and with it answers one question of that Avib
   await go(all.en.prove.go).click();
   const said = await landed('https://alex-app.avibe.bot/new-device/passkey#');
   const told = client(said);
+  assert.ok(!('userHandle' in said.response));
   assert.deepEqual([told.type, told.origin, told.crossOrigin, told.challenge], ['webauthn.get', HOME, false, text(await signs({ does: 'prove', at: prove.at, raw }))]);
   const [data, sent] = [bytes(said.response.authenticatorData), bytes(said.response.clientDataJSON)];
   assert.deepEqual([Buffer.from(data.slice(0, 32)).toString('hex'), data[32] & 5], [createHash('sha256').update('confirm.avibe.bot').digest('hex'), 5]);
