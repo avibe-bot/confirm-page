@@ -1,0 +1,13 @@
+{
+  "name": "confirm-page",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "sums": "node scripts/sums.mjs write",
+    "check": "node scripts/sums.mjs check",
+    "served": "node scripts/sums.mjs served",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "devDependencies": { "playwright": "1.64.1" }
+}

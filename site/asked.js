@@ -1,0 +1,55 @@
+// What this page is asked, and what the passkey signs. No access to the page or the network here: tests/asked.test.mjs runs it as it is.
+
+/** Whose passkey is asked for: the one its owner signs in to avibe.bot with. avibe.bot itself takes no answer made on this page. */
+export const NAME = 'avibe.bot';
+export const SECONDS = 120;
+/** An Avibe's own name, and nothing else under avibe.bot. */
+const ADDRESS = /^[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?-app\.avibe\.bot$/;
+
+export function text(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+/** Bytes of base64, in either alphabet, or null. */
+export function bytes(value) {
+  try {
+    return Uint8Array.from(atob(value.replaceAll('-', '+').replaceAll('_', '/')), (each) => each.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads what stands behind the "#". Anything that is not exactly a question of an Avibe is null, and then there is no button.
+ * Where the answer goes is made here from the name that is shown, and never handed in.
+ */
+export function asked(behind) {
+  const given = new URLSearchParams(behind.replace(/^#/, ''));
+  const one = (name) => (given.getAll(name).length === 1 ? given.get(name) : null);
+  const [does, at, raw] = [one('do'), one('at'), bytes(one('n') ?? '')];
+  if (!ADDRESS.test(at ?? '') || raw?.length !== 32) return null;
+  if (does === 'prove') return { does, at, raw, to: `https://${at}/new-device/passkey` };
+  if (does !== 'count') return null;
+  const back = '/settings/devices/passkey';
+  if (!given.has('port')) return { does, at, raw, to: `https://${at}${back}` };
+  const port = one('port') ?? '';
+  if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) return null;
+  // Asked at the computer that runs the Avibe: back to that computer itself, whatever name is shown.
+  return { does, at, raw, to: `http://127.0.0.1:${port}${back}` };
+}
+
+/** What the passkey signs: the word, the name that is shown, and the bytes that Avibe made for this one question. */
+export async function signs({ does, at, raw }) {
+  const said = new TextEncoder().encode(`avibe-confirm:v1:${does}\n${at}\n`);
+  const all = new Uint8Array(said.length + raw.length);
+  all.set(said);
+  all.set(raw, said.length);
+  return new Uint8Array(await crypto.subtle.digest('SHA-256', all));
+}
+
+/** The answer as Avibe reads it. The key's handle stays out of it: it is the account's own number at avibe.bot. */
+export function answer(credential) {
+  const { response } = credential;
+  const said = Object.fromEntries(['clientDataJSON', 'authenticatorData', 'signature'].map((part) => [part, text(new Uint8Array(response[part]))]));
+  return { type: credential.type, rawId: text(new Uint8Array(credential.rawId)), response: said };
+}
