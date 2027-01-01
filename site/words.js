@@ -9,9 +9,9 @@ const zh = {
   // At the computer the way back is the computer's own address, whatever stands above: this line names none.
   home: '正在回到 Avibe…',
   again: '没有完成，请再试一次。',
-  late: { title: '这个请求已过期。', lead: '请回到上一页，重新开始。' },
+  late: { title: '这个请求已过期。', lead: '请回到 Avibe，重新开始。' },
   none: { title: '没有可以确认的 Avibe。', lead: '这一页要从你自己的 Avibe 打开。可以关掉它。' },
-  old: { title: '这个浏览器不支持通行密钥。', lead: '请换一个浏览器，或者用另一种方式确认。' },
+  old: { title: '这个浏览器不支持通行密钥。', lead: '请换一个浏览器。' },
   leave: '返回上一页',
 };
 
@@ -23,9 +23,9 @@ const en = {
   back: (name) => `Going back to ${name}…`,
   home: 'Going back to Avibe…',
   again: 'That did not work. Try again.',
-  late: { title: 'This request has expired.', lead: 'Go back to the previous page and start again.' },
+  late: { title: 'This request has expired.', lead: 'Go back to Avibe and start again.' },
   none: { title: 'Nothing to confirm here.', lead: 'This page has to be opened from your own Avibe. You can close it.' },
-  old: { title: 'This browser has no passkeys.', lead: 'Use another browser, or confirm in another way.' },
+  old: { title: 'This browser has no passkeys.', lead: 'Use another browser.' },
   leave: 'Back',
 };
 

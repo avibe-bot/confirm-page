@@ -146,7 +146,22 @@ test('is over after two minutes, and the only button is the way back', async () 
   await go(all.en.prove.go).waitFor();
   await page.clock.fastForward(121_000);
   await page.getByRole('heading', { name: all.en.late.title }).waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'title', 'read out, for the button is gone');
   assert.deepEqual(await page.locator('button:visible').allInnerTexts(), [all.en.leave]);
+  await go(all.en.leave).click();
+  await page.waitForURL('https://alex-app.avibe.bot/');
+});
+
+test('loaded again it has no question any more, and says where to go', async () => {
+  await page.goto('https://alex-app.avibe.bot/');
+  await open(prove);
+  await go(all.en.prove.go).waitFor();
+  for (const _again of [1, 2]) {
+    await page.reload();
+    await page.getByRole('heading', { name: all.en.late.title }).waitFor();
+    assert.deepEqual(await page.locator('button:visible').allInnerTexts(), [all.en.leave]);
+  }
+  assert.equal(await page.evaluate(() => history.state), 'asked');
   await go(all.en.leave).click();
   await page.waitForURL('https://alex-app.avibe.bot/');
 });

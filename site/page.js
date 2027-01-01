@@ -11,7 +11,9 @@ const show = (id, said) => {
 
 // Out of the address bar and the history before anything else.
 const question = asked(window.location.hash);
-window.history.replaceState(null, '', '/');
+// Loaded again, it has no question any more. That there was one is all that stays.
+const gone = !window.location.hash && window.history.state === 'asked';
+window.history.replaceState(question || gone ? 'asked' : null, '', '/');
 // Made before the press: Safari shows its sheet only where nothing stands between the two.
 const challenge = question && await signs(question);
 
@@ -40,8 +42,12 @@ function ask() {
   show('foot', own.foot);
   let done = false;
   const late = window.setTimeout(() => {
-    if (!done) over(say.late.title, say.late.lead, true);
+    if (done) return;
     done = true;
+    over(say.late.title, say.late.lead, true);
+    // The button he stood on is gone: what is read out next is why.
+    at('title').tabIndex = -1;
+    at('title').focus();
   }, SECONDS * 1000);
   at('go').addEventListener('click', async () => {
     at('go').disabled = true;
@@ -65,6 +71,7 @@ function ask() {
 
 at('leave').addEventListener('click', () => window.history.back());
 if (window.top !== window.self) over(say.none.title, say.none.lead);
+else if (gone) over(say.late.title, say.late.lead, true);
 else if (!question) over(say.none.title, say.none.lead);
 else if (!window.PublicKeyCredential) over(say.old.title, say.old.lead, true);
 else ask();
