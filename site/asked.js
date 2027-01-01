@@ -1,6 +1,7 @@
 // What this page is asked, and what the passkey signs. No access to the page or the network here: tests/asked.test.mjs runs it as it is.
 
-export const NAME = 'confirm.avibe.bot';
+/** Whose passkey is asked for: the one its owner signs in to avibe.bot with. avibe.bot itself takes no answer made on this page. */
+export const NAME = 'avibe.bot';
 export const SECONDS = 120;
 /** An Avibe's own name, and nothing else under avibe.bot. */
 const ADDRESS = /^[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?-app\.avibe\.bot$/;
@@ -28,12 +29,13 @@ export function asked(behind) {
   const [does, at, raw] = [one('do'), one('at'), bytes(one('n') ?? '')];
   if (!ADDRESS.test(at ?? '') || raw?.length !== 32) return null;
   if (does === 'prove') return { does, at, raw, to: `https://${at}/new-device/passkey` };
-  if (does !== 'make') return null;
-  const [port, user] = [one('port') ?? '', bytes(one('user') ?? '')];
-  const have = (one('have') ?? '').split(',').filter(Boolean).map(bytes);
-  if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535 || user?.length !== 16 || have.length > 5 || have.includes(null)) return null;
-  // Made only at the computer that runs the Avibe: back to that computer itself, whatever name is shown.
-  return { does, at, raw, user, have, to: `http://127.0.0.1:${port}/settings/devices/passkey` };
+  if (does !== 'count') return null;
+  const back = '/settings/devices/passkey';
+  if (!given.has('port')) return { does, at, raw, to: `https://${at}${back}` };
+  const port = one('port') ?? '';
+  if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535) return null;
+  // Asked at the computer that runs the Avibe: back to that computer itself, whatever name is shown.
+  return { does, at, raw, to: `http://127.0.0.1:${port}${back}` };
 }
 
 /** What the passkey signs: the word, the name that is shown, and the bytes that Avibe made for this one question. */
@@ -45,11 +47,9 @@ export async function signs({ does, at, raw }) {
   return new Uint8Array(await crypto.subtle.digest('SHA-256', all));
 }
 
-/** The answer as Avibe reads it. The key's handle stays out of it: who knew it could have the key replaced. */
+/** The answer as Avibe reads it. The key's handle stays out of it: it is the account's own number at avibe.bot. */
 export function answer(credential) {
   const { response } = credential;
-  const parts = ['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature'];
-  const said = Object.fromEntries(parts.filter((part) => response[part]?.byteLength).map((part) => [part, text(new Uint8Array(response[part]))]));
-  const transports = response.getTransports?.();
-  return { type: credential.type, rawId: text(new Uint8Array(credential.rawId)), response: { ...said, ...(transports && { transports }) } };
+  const said = Object.fromEntries(['clientDataJSON', 'authenticatorData', 'signature'].map((part) => [part, text(new Uint8Array(response[part]))]));
+  return { type: credential.type, rawId: text(new Uint8Array(credential.rawId)), response: said };
 }

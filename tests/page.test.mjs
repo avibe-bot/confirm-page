@@ -1,6 +1,6 @@
-// The page as it is served, in a real browser with a key made of software. Whatever it asks for beyond its own files is an error.
+// The page as it is served, in a real browser with a key made of software, at avibe.bot as in life. Whatever it asks for beyond its own files is an error.
 import assert from 'node:assert/strict';
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, verify } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, afterEach, test } from 'node:test';
 import { chromium } from 'playwright';
@@ -44,37 +44,50 @@ afterEach(async () => {
 });
 
 const raw = crypto.getRandomValues(new Uint8Array(32));
-const user = crypto.getRandomValues(new Uint8Array(16));
 const open = (given) => page.goto(`${HOME}/#${new URLSearchParams(given)}`);
-const make = { do: 'make', at: 'alex-app.avibe.bot', n: text(raw), port: '5123', user: text(user) };
+const count = { do: 'count', at: 'alex-app.avibe.bot', n: text(raw) };
 const prove = { do: 'prove', at: 'alex-app.avibe.bot', n: text(raw) };
 const go = (name) => page.getByRole('button', { name, exact: true });
 const landed = async (at) => {
   await page.waitForURL((url) => url.href.startsWith(at));
   return JSON.parse(Buffer.from(bytes(new URL(page.url()).hash.slice(1))).toString());
 };
+/** The passkey of his account, as avibe.bot makes it. */
+async function account() {
+  await page.goto('https://avibe.bot/');
+  await page.evaluate(() => navigator.credentials.create({ publicKey: {
+    challenge: new Uint8Array(32), rp: { id: 'avibe.bot', name: 'avibe.bot' }, user: { id: new TextEncoder().encode('his-number'), name: 'max@example.test', displayName: 'max' },
+    pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } }));
+  const { credentials: [held] } = await key.devtools.send('WebAuthn.getCredentials', { authenticatorId: key.authenticatorId });
+  return held;
+}
 const client = (said) => JSON.parse(Buffer.from(bytes(said.response.clientDataJSON)).toString());
 
-test('makes a key at the computer, and with it answers one question of that Avibe', async () => {
-  await open(make);
-  await page.getByText('alex-app.avibe.bot', { exact: true }).waitFor();
-  assert.equal(await page.locator('#note').textContent(), all.en.make.note);
-  await go(all.en.make.go).click();
-  const made = await landed('http://127.0.0.1:5123/settings/devices/passkey#');
-  assert.deepEqual(client(made).challenge, text(await signs({ does: 'make', at: make.at, raw })));
-  const { credentials: [held] } = await key.devtools.send('WebAuthn.getCredentials', { authenticatorId: key.authenticatorId });
-  assert.deepEqual([held.rpId, held.isResidentCredential, text(bytes(held.userHandle))], ['confirm.avibe.bot', true, text(user)]);
+test('asks for the passkey of his account, and brings back what it signed for this one Avibe', async () => {
+  const held = await account();
+  const its = createPublicKey({ key: createPrivateKey({ key: Buffer.from(held.privateKey, 'base64'), format: 'der', type: 'pkcs8' }) });
+  for (const [given, back] of [[prove, 'https://alex-app.avibe.bot/new-device/passkey#'], [count, 'https://alex-app.avibe.bot/settings/devices/passkey#'],
+    [{ ...count, port: '5123' }, 'http://127.0.0.1:5123/settings/devices/passkey#']]) {
+    await open(given);
+    await page.getByText('alex-app.avibe.bot', { exact: true }).waitFor();
+    assert.equal(await page.locator('#note').textContent(), all.en[given.do].note);
+    await go(all.en[given.do].go).click();
+    const said = await landed(back);
+    const told = client(said);
+    assert.deepEqual(Object.keys(said.response).sort(), ['authenticatorData', 'clientDataJSON', 'signature'], 'nothing else of the key, and not whose it is');
+    assert.deepEqual([told.type, told.origin, told.crossOrigin, told.challenge], ['webauthn.get', HOME, false, text(await signs({ does: given.do, at: given.at, raw }))]);
+    const [data, sent] = [bytes(said.response.authenticatorData), bytes(said.response.clientDataJSON)];
+    assert.deepEqual([Buffer.from(data.slice(0, 32)).toString('hex'), data[32] & 5], [createHash('sha256').update('avibe.bot').digest('hex'), 5]);
+    assert.ok(verify('sha256', Buffer.concat([data, createHash('sha256').update(sent).digest()]), its, bytes(said.response.signature)));
+  }
+});
 
-  await open(prove);
-  await go(all.en.prove.go).click();
-  const said = await landed('https://alex-app.avibe.bot/new-device/passkey#');
-  const told = client(said);
-  assert.ok(!('userHandle' in said.response));
-  assert.deepEqual([told.type, told.origin, told.crossOrigin, told.challenge], ['webauthn.get', HOME, false, text(await signs({ does: 'prove', at: prove.at, raw }))]);
-  const [data, sent] = [bytes(said.response.authenticatorData), bytes(said.response.clientDataJSON)];
-  assert.deepEqual([Buffer.from(data.slice(0, 32)).toString('hex'), data[32] & 5], [createHash('sha256').update('confirm.avibe.bot').digest('hex'), 5]);
-  const its = createPublicKey({ key: (await import('node:crypto')).createPrivateKey({ key: Buffer.from(held.privateKey, 'base64'), format: 'der', type: 'pkcs8' }) });
-  assert.ok(verify('sha256', Buffer.concat([data, createHash('sha256').update(sent).digest()]), its, bytes(said.response.signature)));
+test('makes no key: the browser does not let it', async () => {
+  await open(count);
+  await go(all.en.count.go).waitFor();
+  const tried = await page.evaluate(() => navigator.credentials.create({ publicKey: { challenge: new Uint8Array(32), rp: { id: 'avibe.bot', name: 'x' },
+    user: { id: new Uint8Array(1), name: 'x', displayName: 'x' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] } }).then(() => 'made', (error) => error.name));
+  assert.equal(tried, 'NotAllowedError');
 });
 
 test('keeps the question out of the address bar and the history, and asks nobody else for anything', async () => {
@@ -95,7 +108,7 @@ test('has no button and no link where nothing of an Avibe is asked', async () =>
     await open(given);
     await page.getByRole('heading', { name: all.en.none.title }).waitFor();
     assert.equal(await page.locator('button:visible, a').count(), 0);
-    assert.equal(await page.locator('#foot').innerText(), all.en.make.foot);
+    assert.equal(await page.locator('#foot').innerText(), all.en.foot);
     assert.ok(!(await page.locator('main').innerText()).includes('evil'));
   }
 });
@@ -110,9 +123,7 @@ test('says so when it was not finished, and takes another press', async () => {
 });
 
 test('says where it goes back to, and has no button any more', async () => {
-  await open(make);
-  await go(all.en.make.go).click();
-  await landed('http://127.0.0.1:5123/');
+  await account();
   await open(prove);
   await go(all.en.prove.go).waitFor();
   // Told by the page itself: it is gone before anybody could look.
