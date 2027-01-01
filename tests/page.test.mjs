@@ -124,17 +124,19 @@ test('says so when it was not finished, and takes another press', async () => {
 
 test('says where it goes back to, and has no button any more', async () => {
   await account();
-  await open(prove);
-  await go(all.en.prove.go).waitFor();
-  // Told by the page itself: it is gone before anybody could look.
   const told = [];
   page.on('console', (said) => { if (said.type() === 'info') told.push(said.text()); });
-  await page.evaluate(() => new MutationObserver(() => console.info(
-    [...document.querySelectorAll('button')].every((each) => each.hidden) ? document.getElementById('said').textContent : '',
-  )).observe(document.body, { subtree: true, childList: true, attributes: true }));
-  await go(all.en.prove.go).click();
-  await landed('https://alex-app.avibe.bot/new-device/passkey#');
-  assert.ok(told.includes(all.en.back('alex-app.avibe.bot')), told.join('|'));
+  for (const [given, line] of [[prove, all.en.back('alex-app.avibe.bot')], [{ ...count, port: '5123' }, all.en.home]]) {
+    await open(given);
+    await go(all.en[given.do].go).waitFor();
+    // Told by the page itself: it is gone before anybody could look.
+    await page.evaluate(() => new MutationObserver(() => console.info(
+      [...document.querySelectorAll('button')].every((each) => each.hidden) ? document.getElementById('said').textContent : '',
+    )).observe(document.body, { subtree: true, childList: true, attributes: true }));
+    await go(all.en[given.do].go).click();
+    await landed(given.port ? 'http://127.0.0.1:5123/' : 'https://alex-app.avibe.bot/new-device/passkey#');
+    assert.ok(told.includes(line), told.join('|'));
+  }
 });
 
 test('is over after two minutes, and the only button is the way back', async () => {

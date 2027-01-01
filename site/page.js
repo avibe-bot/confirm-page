@@ -53,7 +53,7 @@ function ask() {
       window.clearTimeout(late);
       show('go');
       at('said').className = 'calm';
-      show('said', say.back(question.at));
+      show('said', question.does === 'count' ? say.home : say.back(question.at));
       window.location.replace(`${question.to}#${text(new TextEncoder().encode(JSON.stringify(said)))}`);
     } catch {
       if (done) return;
